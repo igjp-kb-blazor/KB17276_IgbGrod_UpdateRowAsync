@@ -1,0 +1,119 @@
+﻿@inject IJSRuntime JSRuntime
+<div style="max-width: 600px; margin: auto; padding: 24px; display: flex; flex-direction: column; gap: 24px;">
+    <div style="display:flex; gap:8px; flex-wrap:wrap;">
+        <IgbButton @onclick="OnShowData">Show Data</IgbButton>
+    </div>
+    <IgbGrid Data="_people"
+             @ref="gridRef"
+             PrimaryKey="@nameof(Person.Id)"
+             AutoGenerate="false" RowSelection="GridSelectionMode.Single"
+             CellSelection="GridSelectionMode.None"
+             RowSelectionChanging="OnRowSelection">
+        <IgbColumn Field="@nameof(Person.Id)" Header="ID" Hidden="true"></IgbColumn>
+        <IgbColumn Field="@nameof(Person.Name)" Header="Name"></IgbColumn>
+        <IgbColumn Field="@nameof(Person.JobTitle)" Header="Job Title"></IgbColumn>
+    </IgbGrid>
+
+    <!-- 行編集フォーム -->
+    <div style="border: 1px solid; padding: 16px;">
+        <div style="display: flex; flex-direction: column; gap: 12px;">
+            <div>
+                <label style="display: block; margin-bottom: 4px; font-weight: bold;">Name:</label>
+                <IgbInput @bind-Value="@_selectedPersonName" Disabled="@(_selectedPerson == null)" required></IgbInput>
+            </div>
+            <div>
+                <label style="display: block; margin-bottom: 4px; font-weight: bold;">Job Title:</label>
+                <IgbSelect @bind-Value="@_selectedPersonJobTitle" Disabled="@(_selectedPerson == null)">
+                    <IgbSelectItem Value="Developer">Developer</IgbSelectItem>
+                    <IgbSelectItem Value="Support">Support</IgbSelectItem>
+                    <IgbSelectItem Value="Manager">Manager</IgbSelectItem>
+                    <IgbSelectItem Value="Marketing">Marketing</IgbSelectItem>
+                    <IgbSelectItem Value="Sales">Sales</IgbSelectItem>
+                </IgbSelect>
+            </div>
+            <div style="margin-top: 8px;">
+                <IgbButton @onclick="OnUpdatePerson" Disabled="@IsUpdateButtonDisabled">Upadate</IgbButton>
+            </div>
+        </div>
+    </div>
+</div>
+
+@code {
+    private IgbGrid? gridRef;
+    private Person? _selectedPerson;
+    private string? _selectedPersonName;
+    private string? _selectedPersonJobTitle;
+    private bool IsUpdateButtonDisabled =>
+     _selectedPerson == null ||
+     string.IsNullOrWhiteSpace(_selectedPersonName) ||
+     string.IsNullOrWhiteSpace(_selectedPersonJobTitle);
+	
+     // データ表示
+    private void OnShowData()
+    {
+        var people = string.Join("\n", _people.Select(x => $"Id = {x.Id}, Name = {x.Name},  JobTitle = {x.JobTitle}"));
+        JSRuntime.InvokeVoidAsync("alert", people);
+    }
+
+	// 行選択イベントハンドラー
+    private void OnRowSelection(IgbRowSelectionEventArgs e)
+    {
+        if (e.Detail.NewSelection != null && e.Detail.NewSelection.Any())
+        {
+            var selectedRow = e.Detail.NewSelection.FirstOrDefault();
+            if (selectedRow is not Person selectedPerson) return;
+            {
+                // 選択されたPersonを保存し、入力フィールドに値を設定
+                _selectedPerson = selectedPerson;
+                _selectedPersonName = selectedPerson.Name;
+                _selectedPersonJobTitle = selectedPerson.JobTitle;
+            }
+        }
+        else
+        {
+            ClearSelection(); // 選択がクリアされた場合
+        }
+    }
+
+    // 選択をクリアするヘルパーメソッド
+    private void ClearSelection()
+    {
+        _selectedPerson = null;
+        _selectedPersonName = null;
+        _selectedPersonJobTitle = null;
+    }
+
+    private async Task OnUpdatePerson()
+    {
+        if (_selectedPerson is null || gridRef is null) return;
+
+        //　選択されたPerson の情報を更新
+        _selectedPerson.Name = _selectedPersonName;
+        _selectedPerson.JobTitle = _selectedPersonJobTitle;
+
+        // 行を更新
+        var updateValues = new Dictionary<string, object>
+        {
+            { nameof(Person.Id), _selectedPerson.Id },
+            { nameof(Person.Name), _selectedPerson.Name ?? string.Empty },
+            { nameof(Person.JobTitle), _selectedPerson.JobTitle ?? string.Empty }
+        };
+        await gridRef.UpdateRowAsync(updateValues, _selectedPerson.Id);
+    }
+
+    public class Person
+    {
+        public int Id { get; set; }
+        public string? Name { get; set; }
+        public string? JobTitle { get; set; }
+    }
+
+    private List<Person> _people = new()
+    {
+        new() { Id = 1, Name = "Bob", JobTitle = "Developer" },
+        new() { Id = 2, Name = "Alice", JobTitle = "Support" },
+        new() { Id = 3, Name = "John",  JobTitle = "Manager" },
+        new() { Id = 4, Name = "Emily", JobTitle = "Marketing" },
+        new() { Id = 5, Name = "David", JobTitle = "Sales" }
+    };
+}
